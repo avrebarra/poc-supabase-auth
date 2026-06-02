@@ -3,8 +3,6 @@ import { Link, useNavigate } from "react-router-dom";
 import { supabase } from "../supabaseClient";
 import { useAuth } from "../context/AuthContext";
 
-const API_URL = import.meta.env.VITE_API_URL as string;
-
 export default function Login() {
   const navigate = useNavigate();
   const { session } = useAuth();
@@ -18,37 +16,20 @@ export default function Login() {
     if (session) navigate("/dashboard", { replace: true });
   }, [session, navigate]);
 
-  // Email + password login via backend
+  // Email + password login via Supabase SDK (client-side)
   async function handleEmailLogin(e: FormEvent) {
     e.preventDefault();
     setError("");
     setLoading(true);
 
-    try {
-      const res = await fetch(`${API_URL}/auth/login`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password }),
-      });
+    const { error } = await supabase.auth.signInWithPassword({ email, password });
 
-      const data = await res.json();
-
-      if (!res.ok) {
-        setError(data.error ?? "Login failed");
-        return;
-      }
-
-      // Sync the token into the Supabase SDK so AuthContext picks it up
-      await supabase.auth.setSession({
-        access_token: data.access_token,
-        refresh_token: data.refresh_token,
-      });
-      navigate("/dashboard");
-    } catch {
-      setError("Network error — is the server running?");
-    } finally {
-      setLoading(false);
+    if (error) {
+      setError(error.message);
     }
+    // On success, onAuthStateChange fires → AuthContext updates → useEffect above navigates
+
+    setLoading(false);
   }
 
   // Google OAuth via Supabase JS SDK (client-side redirect flow)

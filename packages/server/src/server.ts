@@ -64,51 +64,6 @@ async function requireAuth(req: Request, res: Response, next: NextFunction): Pro
 
 // ─── Routes ────────────────────────────────────────────────────────────────────
 
-// POST /auth/signup — register a new user with email + password
-app.post("/auth/signup", async (req: Request<object, object, AuthBody>, res: Response) => {
-  const { email, password } = req.body;
-
-  if (!email || !password) {
-    res.status(400).json({ error: "email and password are required" });
-    return;
-  }
-
-  const { data, error } = await supabase.auth.signUp({ email, password });
-
-  if (error) {
-    res.status(400).json({ error: error.message });
-    return;
-  }
-
-  res.status(201).json({
-    message: "Signup successful. Check your email to confirm your account.",
-    user: { id: data.user?.id, email: data.user?.email },
-  });
-});
-
-// POST /auth/login — sign in with email + password, return session JWT
-app.post("/auth/login", async (req: Request<object, object, AuthBody>, res: Response) => {
-  const { email, password } = req.body;
-
-  if (!email || !password) {
-    res.status(400).json({ error: "email and password are required" });
-    return;
-  }
-
-  const { data, error } = await supabase.auth.signInWithPassword({ email, password });
-
-  if (error) {
-    res.status(401).json({ error: error.message });
-    return;
-  }
-
-  res.json({
-    access_token: data.session.access_token,
-    refresh_token: data.session.refresh_token,
-    user: { id: data.user.id, email: data.user.email },
-  });
-});
-
 // GET /me — protected: returns the currently authenticated user
 app.get("/me", requireAuth, (req: Request, res: Response) => {
   const user = (req as Request & { user: any }).user;

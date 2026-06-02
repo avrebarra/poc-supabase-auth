@@ -1,43 +1,31 @@
-import { useState, FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-
-const API_URL = import.meta.env.VITE_API_URL as string;
+import { useState, FormEvent } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { supabase } from "../supabaseClient";
 
 export default function Signup() {
   const navigate = useNavigate();
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [error, setError] = useState('');
-  const [success, setSuccess] = useState('');
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
   const [loading, setLoading] = useState(false);
 
   async function handleSignup(e: FormEvent) {
     e.preventDefault();
-    setError('');
-    setSuccess('');
+    setError("");
+    setSuccess("");
     setLoading(true);
 
-    try {
-      const res = await fetch(`${API_URL}/auth/signup`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password }),
-      });
+    const { error } = await supabase.auth.signUp({ email, password });
 
-      const data = await res.json();
-
-      if (!res.ok) {
-        setError(data.error ?? 'Signup failed');
-        return;
-      }
-
-      setSuccess(data.message ?? 'Account created! Redirecting to login…');
-      setTimeout(() => navigate('/login'), 2000);
-    } catch {
-      setError('Network error — is the server running?');
-    } finally {
-      setLoading(false);
+    if (error) {
+      setError(error.message);
+    } else {
+      setSuccess("Account created! Check your email to confirm, then sign in.");
+      setTimeout(() => navigate("/login"), 2000);
     }
+
+    setLoading(false);
   }
 
   return (
@@ -48,14 +36,7 @@ export default function Signup() {
         <form onSubmit={handleSignup}>
           <div className="form-group">
             <label htmlFor="email">Email</label>
-            <input
-              id="email"
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-              autoComplete="email"
-            />
+            <input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" />
           </div>
           <div className="form-group">
             <label htmlFor="password">Password</label>
@@ -71,7 +52,7 @@ export default function Signup() {
           </div>
 
           <button className="btn-primary" type="submit" disabled={loading}>
-            {loading ? 'Creating account…' : 'Sign up'}
+            {loading ? "Creating account…" : "Sign up"}
           </button>
         </form>
 
