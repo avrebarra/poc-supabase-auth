@@ -25,5 +25,5 @@ export default function AuthCallback() {
     }
   }, [session, loading, navigate]);
 
-  return <div style={{ padding: "2rem" }}>Signing you in…</div>;
+  return <div className="flex items-center justify-center min-h-screen p-8 text-zinc-500">Signing you in…</div>;
 }

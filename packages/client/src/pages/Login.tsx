@@ -2,6 +2,9 @@ import { useState, useEffect, FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { supabase } from "../supabaseClient";
 import { useAuth } from "../lib/auth";
+import Button from "../components/Button";
+import Card from "../components/Card";
+import FormField from "../components/FormField";
 
 export default function Login() {
   const navigate = useNavigate();
@@ -43,44 +46,42 @@ export default function Login() {
   }
 
   return (
-    <div className="page">
-      <div className="card">
-        <h1>Sign in</h1>
+    <div className="flex flex-col items-center justify-center min-h-screen p-4 bg-zinc-100 text-zinc-900">
+      <Card>
+        <h1 className="text-xl font-semibold mb-6">Sign in</h1>
 
         <form onSubmit={handleEmailLogin}>
-          <div className="form-group">
-            <label htmlFor="email">Email</label>
-            <input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" />
-          </div>
-          <div className="form-group">
-            <label htmlFor="password">Password</label>
-            <input
-              id="password"
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-              autoComplete="current-password"
-            />
-          </div>
+          <FormField id="email" label="Email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" />
+          <FormField
+            id="password"
+            label="Password"
+            type="password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            required
+            autoComplete="current-password"
+          />
 
-          <button className="btn-primary" type="submit" disabled={loading}>
+          <Button type="submit" variant="primary" disabled={loading}>
             {loading ? "Signing in…" : "Sign in"}
-          </button>
+          </Button>
         </form>
 
-        <div className="divider">or</div>
+        <div className="text-center text-xs text-zinc-400 my-3">or</div>
 
-        <button className="btn-outline" type="button" onClick={handleGoogleLogin}>
+        <Button type="button" variant="outline" onClick={handleGoogleLogin}>
           Continue with Google
-        </button>
+        </Button>
 
-        {errorMsg && <div className="error">{errorMsg}</div>}
+        {errorMsg && <div className="mt-3 px-3 py-2 bg-red-50 border border-red-300 rounded-md text-sm text-red-700">{errorMsg}</div>}
 
-        <div className="link-row">
-          No account? <Link to="/signup">Sign up</Link>
+        <div className="text-center text-sm mt-4 text-zinc-500">
+          No account?{" "}
+          <Link to="/signup" className="text-indigo-500 font-medium no-underline hover:underline">
+            Sign up
+          </Link>
         </div>
-      </div>
+      </Card>
     </div>
   );
 }
