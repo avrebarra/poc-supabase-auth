@@ -104,6 +104,7 @@ app.post("/auth/login", async (req: Request<object, object, AuthBody>, res: Resp
 
   res.json({
     access_token: data.session.access_token,
+    refresh_token: data.session.refresh_token,
     user: { id: data.user.id, email: data.user.email },
   });
 });

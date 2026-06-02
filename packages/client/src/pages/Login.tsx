@@ -1,41 +1,51 @@
-import { useState, FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { supabase } from '../supabaseClient';
-import { setToken } from '../auth';
+import { useState, useEffect, FormEvent } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { supabase } from "../supabaseClient";
+import { useAuth } from "../context/AuthContext";
 
 const API_URL = import.meta.env.VITE_API_URL as string;
 
 export default function Login() {
   const navigate = useNavigate();
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [error, setError] = useState('');
+  const { session } = useAuth();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+
+  // If already authenticated (e.g. after OAuth redirect), go to dashboard
+  useEffect(() => {
+    if (session) navigate("/dashboard", { replace: true });
+  }, [session, navigate]);
 
   // Email + password login via backend
   async function handleEmailLogin(e: FormEvent) {
     e.preventDefault();
-    setError('');
+    setError("");
     setLoading(true);
 
     try {
       const res = await fetch(`${API_URL}/auth/login`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email, password }),
       });
 
       const data = await res.json();
 
       if (!res.ok) {
-        setError(data.error ?? 'Login failed');
+        setError(data.error ?? "Login failed");
         return;
       }
 
-      setToken(data.access_token);
-      navigate('/dashboard');
+      // Sync the token into the Supabase SDK so AuthContext picks it up
+      await supabase.auth.setSession({
+        access_token: data.access_token,
+        refresh_token: data.refresh_token,
+      });
+      navigate("/dashboard");
     } catch {
-      setError('Network error — is the server running?');
+      setError("Network error — is the server running?");
     } finally {
       setLoading(false);
     }
@@ -43,22 +53,13 @@ export default function Login() {
 
   // Google OAuth via Supabase JS SDK (client-side redirect flow)
   async function handleGoogleLogin() {
-    setError('');
+    setError("");
     const { error } = await supabase.auth.signInWithOAuth({
-      provider: 'google',
-      options: { redirectTo: `${window.location.origin}/dashboard` },
+      provider: "google",
+      options: { redirectTo: `${window.location.origin}/auth/callback` },
     });
     if (error) setError(error.message);
   }
-
-  // After OAuth redirect, Supabase stores the session; pick up the token
-  // and persist it so our PrivateRoute guard can find it
-  supabase.auth.onAuthStateChange((_event, session) => {
-    if (session?.access_token) {
-      setToken(session.access_token);
-      navigate('/dashboard');
-    }
-  });
 
   return (
     <div className="page">
@@ -68,14 +69,7 @@ export default function Login() {
         <form onSubmit={handleEmailLogin}>
           <div className="form-group">
             <label htmlFor="email">Email</label>
-            <input
-              id="email"
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-              autoComplete="email"
-            />
+            <input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" />
           </div>
           <div className="form-group">
             <label htmlFor="password">Password</label>
@@ -90,7 +84,7 @@ export default function Login() {
           </div>
 
           <button className="btn-primary" type="submit" disabled={loading}>
-            {loading ? 'Signing in…' : 'Sign in'}
+            {loading ? "Signing in…" : "Sign in"}
           </button>
         </form>
 
