@@ -1,14 +1,14 @@
 import { useState, useEffect, FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { supabase } from "../supabaseClient";
-import { useAuth } from "../context/AuthContext";
+import { useAuth } from "../lib/auth";
 
 export default function Login() {
   const navigate = useNavigate();
-  const { session } = useAuth();
+  const { session, login } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState("");
+  const [errorMsg, setErrorMsg] = useState("");
   const [loading, setLoading] = useState(false);
 
   // If already authenticated (e.g. after OAuth redirect), go to dashboard
@@ -16,30 +16,30 @@ export default function Login() {
     if (session) navigate("/dashboard", { replace: true });
   }, [session, navigate]);
 
-  // Email + password login via Supabase SDK (client-side)
+  // Email + password login via auth hook
   async function handleEmailLogin(e: FormEvent) {
     e.preventDefault();
-    setError("");
+    setErrorMsg("");
     setLoading(true);
 
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    const { error } = await login(email, password);
 
     if (error) {
-      setError(error.message);
+      setErrorMsg(error.message);
     }
-    // On success, onAuthStateChange fires → AuthContext updates → useEffect above navigates
+    // On success, onAuthStateChange fires → AuthProvider updates session → useEffect above navigates
 
     setLoading(false);
   }
 
-  // Google OAuth via Supabase JS SDK (client-side redirect flow)
+  // Google OAuth — keeps supabase import only for this redirect call (no state to manage)
   async function handleGoogleLogin() {
-    setError("");
+    setErrorMsg("");
     const { error } = await supabase.auth.signInWithOAuth({
       provider: "google",
       options: { redirectTo: `${window.location.origin}/auth/callback` },
     });
-    if (error) setError(error.message);
+    if (error) setErrorMsg(error.message);
   }
 
   return (
@@ -75,7 +75,7 @@ export default function Login() {
           Continue with Google
         </button>
 
-        {error && <div className="error">{error}</div>}
+        {errorMsg && <div className="error">{errorMsg}</div>}
 
         <div className="link-row">
           No account? <Link to="/signup">Sign up</Link>

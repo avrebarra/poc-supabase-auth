@@ -1,25 +1,26 @@
 import { useState, FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { supabase } from "../supabaseClient";
+import { useAuth } from "../lib/auth";
 
 export default function Signup() {
   const navigate = useNavigate();
+  const { signup } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState("");
+  const [errorMsg, setErrorMsg] = useState("");
   const [success, setSuccess] = useState("");
   const [loading, setLoading] = useState(false);
 
   async function handleSignup(e: FormEvent) {
     e.preventDefault();
-    setError("");
+    setErrorMsg("");
     setSuccess("");
     setLoading(true);
 
-    const { error } = await supabase.auth.signUp({ email, password });
+    const { error: authError } = await signup(email, password);
 
-    if (error) {
-      setError(error.message);
+    if (authError) {
+      setErrorMsg(authError.message);
     } else {
       setSuccess("Account created! Check your email to confirm, then sign in.");
       setTimeout(() => navigate("/login"), 2000);
@@ -56,7 +57,7 @@ export default function Signup() {
           </button>
         </form>
 
-        {error && <div className="error">{error}</div>}
+        {errorMsg && <div className="error">{errorMsg}</div>}
         {success && <div className="success">{success}</div>}
 
         <div className="link-row">

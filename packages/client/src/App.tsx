@@ -3,7 +3,7 @@ import Login from "./pages/Login";
 import Signup from "./pages/Signup";
 import Dashboard from "./pages/Dashboard";
 import AuthCallback from "./pages/AuthCallback";
-import { AuthProvider, useAuth } from "./context/AuthContext";
+import { AuthProvider, useAuth } from "./lib/auth";
 
 // Guard waits for Supabase to resolve session before deciding
 function PrivateRoute({ children }: { children: React.ReactNode }) {

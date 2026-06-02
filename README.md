@@ -6,7 +6,7 @@ A minimal POC for Supabase Auth integration with a Vite + React + TypeScript fro
 
 - **Frontend**: Vite + React + TypeScript + React Router
 - **Backend**: Express + TypeScript, JWT verification via Supabase `getUser()`
-- **Auth**: Supabase (email/password via backend + Google OAuth via client SDK)
+- **Auth**: Supabase (email/password + Google OAuth, all client-side via `src/lib/auth`)
 
 ## Project Structure
 
@@ -15,13 +15,18 @@ poc-supabase-auth/
 ├── packages/
 │   ├── client/     # Vite React TS app
 │   │   └── src/
-│   │       ├── context/AuthContext.tsx   # session state + onAuthStateChange
-│   │       ├── pages/AuthCallback.tsx    # OAuth landing route
+│   │       ├── lib/auth/             # auth abstraction module
+│   │       │   ├── types.ts          # AuthError, AuthResult
+│   │       │   ├── provider.tsx      # AuthProvider + context
+│   │       │   ├── hooks.ts          # useAuth()
+│   │       │   └── index.ts          # barrel export
+│   │       ├── pages/AuthCallback.tsx  # OAuth landing route
 │   │       ├── pages/Login.tsx
+│   │       ├── pages/Signup.tsx
 │   │       ├── pages/Dashboard.tsx
-│   │       └── App.tsx                  # PrivateRoute guard
+│   │       └── App.tsx               # PrivateRoute guard
 │   └── server/     # Express TS API
-│       └── src/server.ts                # /auth/signup, /auth/login, /me
+│       └── src/server.ts             # /me protected endpoint
 ├── package.json
 └── pnpm-workspace.yaml
 ```
@@ -181,10 +186,70 @@ loading = false, session = valid  →  render children
 
 | Action                   | Where       | How                                                               |
 | ------------------------ | ----------- | ----------------------------------------------------------------- |
-| Sign up                  | Backend     | `POST /auth/signup` → `supabase.auth.signUp()`                    |
-| Login (email/pass)       | Backend     | `POST /auth/login` → returns tokens → client calls `setSession()` |
+| Sign up                  | Client only | `signup()` from `useAuth()` → `supabase.auth.signUp()`            |
+| Login (email/pass)       | Client only | `login()` from `useAuth()` → `supabase.auth.signInWithPassword()` |
 | Login (Google)           | Client only | `signInWithOAuth()` → redirect flow → `/auth/callback`            |
-| Session state            | Client      | `AuthContext` via `getSession()` + `onAuthStateChange`            |
-| Protected route (client) | Client      | `PrivateRoute` reads `AuthContext`                                |
+| Session state            | Client      | `AuthProvider` via `getSession()` + `onAuthStateChange`           |
+| Protected route (client) | Client      | `PrivateRoute` reads `useAuth()`                                  |
 | Protected endpoint (API) | Backend     | `requireAuth` middleware calls `auth.getUser(token)`              |
-| Logout                   | Client      | `supabase.auth.signOut()` → `AuthContext` clears session          |
+| Logout                   | Client      | `signOut()` from `useAuth()` → `supabase.auth.signOut()`          |
+
+---
+
+## Auth abstraction
+
+All auth logic lives in `packages/client/src/lib/auth/`:
+
+| File           | Purpose                                                                                                 |
+| -------------- | ------------------------------------------------------------------------------------------------------- |
+| `types.ts`     | Minimal types: `AuthError`, `AuthResult`. Reuses `Session`/`User` from Supabase SDK.                    |
+| `provider.tsx` | `AuthProvider` — resolves session on mount, subscribes to `onAuthStateChange`, exposes action closures. |
+| `hooks.ts`     | `useAuth()` — consumes context, throws if used outside `<AuthProvider>`.                                |
+| `index.ts`     | Barrel export. Import everything from `../lib/auth`.                                                    |
+
+### How to use
+
+```tsx
+// Anywhere inside <AuthProvider>:
+const { session, user, loading, error, login, signup, signOut } = useAuth();
+
+// Login
+const result = await login(email, password);
+if (result.error) showError(result.error.message);
+
+// Sign up
+const result = await signup(email, password);
+
+// Sign out
+await signOut();
+```
+
+### Token storage — POC vs production
+
+**POC (this repo):** The Supabase JS SDK manages the session in `localStorage` under the key `sb-<project-ref>-auth-token`. This is convenient for local development but exposes the token to JavaScript running on the page (XSS risk).
+
+**Production recommendation: http-only cookies**
+
+Why http-only cookies are better:
+
+- The browser sends them automatically with every request
+- JavaScript cannot read them, eliminating the XSS attack surface
+- Refresh tokens stored in http-only cookies can only be rotated server-side
+
+How to migrate:
+
+1. Add a backend endpoint (e.g. `POST /auth/callback`) that accepts the Supabase `access_token` + `refresh_token` and writes them into two http-only `Set-Cookie` headers.
+2. On the client, after the Supabase SDK resolves the OAuth hash, POST the tokens to your backend instead of relying on SDK-managed storage.
+3. Add a `POST /auth/refresh` backend endpoint that reads the refresh-token cookie, calls `supabase.auth.admin.refreshSession(refreshToken)`, and reissues the cookies.
+4. All authenticated API calls read the cookie from the request (`req.cookies.access_token`) instead of an `Authorization` header.
+
+### OAuth flow
+
+```mermaid
+sequenceDiagram
+  User->>Client: click Google
+  Client->>Supabase: signInWithOAuth(redirectTo=/auth/callback)
+  Supabase->>Client: redirect /auth/callback#access_token=...
+  Client->>Client: SDK detects hash → stores session → onAuthStateChange fires
+  Client->>Client: AuthProvider updates context → navigate /dashboard
+```
